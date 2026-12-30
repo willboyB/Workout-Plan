@@ -1,2 +1,105 @@
 # Workout-Plan
 App to create and track workout plans and track calories 
+
+# Workout
+
+A personal strength training and food tracking app that runs in the browser, styled like an early 2000s handheld game. You enter your stats and best lifts, and it works out your training plan, starting weights and calories, then adjusts them from what you log.
+
+It is a handful of static files. There is no server, account, framework or build step to run it, and everything you log is stored on your own device.
+
+## What it does
+
+**Training**
+- Builds a 3 or 4 day week that fits a 45 or 60 minute limit, with one or two ab exercises each day.
+- Suggests a weight for every exercise, plus warm-up sets, and raises it once you hit your reps.
+- Logs sets, weight and reps, with a rest timer and a plate calculator.
+- Swaps exercises to suit your equipment and any joints you want to go easy on.
+- Has three phases: get stronger (12 weeks), cut fat (keeps the heavy lifts, adds cardio after lifting) and maintain.
+
+**Food**
+- Sets daily calories, protein, carbs and fat.
+- Searches about 12,900 USDA foods offline, and branded foods or barcodes online.
+- Has a meal builder with ingredients, servings and portions.
+- Generates a day of meals that fits your targets and diet.
+
+**Progress**
+- Charts estimated one-rep max and smoothed bodyweight.
+- Offers a weekly check-in that adjusts calories from your real weight change.
+
+## Run your own copy
+
+1. Create a GitHub repository and upload every file listed under [Files](#files) to its top level.
+2. In the repository, open **Settings > Pages**, choose **Deploy from a branch**, then pick `main` and `/ (root)`.
+3. After a minute or two, open the address GitHub shows, usually `https://<username>.github.io/<repository>/`.
+4. On an iPhone or iPad, open it in Safari and choose **Share > Add to Home Screen**.
+5. In the app, open **Settings** and enter your stats and lifts.
+
+Any static host with HTTPS works too. The camera and offline mode need HTTPS or `localhost`. To try it on a computer, run this in the folder and open `http://localhost:8000`:
+
+```
+python3 -m http.server
+```
+
+### Optional setup
+
+- **Brand search key.** Brand search uses USDA's shared demo key, which runs out quickly. Get a [free key](https://fdc.nal.usda.gov/api-key-signup) and paste it into the app's Settings.
+- **Backup.** The app can save your log to a second, **private** GitHub repository. Settings walks you through making a fine-grained token limited to that one repository, with Contents set to read and write. The app refuses to back up to a public repository. You can also export and restore a file by hand.
+
+**Never commit a key, token or backup file to a public repository.** Enter keys and tokens only in the app, which keeps them in that browser's storage and leaves them out of backups. Every GitHub Pages site under one username shares that storage, so only publish code you trust there.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | The whole app: styles, fonts, rules and screens, in readable JavaScript |
+| `foods.json` | The offline USDA food list, with values per 100 g |
+| `barcode.js` | ZXing, the library that reads barcodes |
+| `sw.js` | Service worker that makes the app work offline |
+| `manifest.json`, `icon.png` | Home screen name, colors and icon |
+| `README.md` | This page |
+
+## How it works
+
+`index.html` holds two parts. The part marked `ENGINE` is pure logic with no screen code: exercises, plans, progression, calories, food search and meal plans. The rest draws the screens and handles storage. To change the exercises or the weekly plan, edit the `X` and `DAYS` lists at the top of the engine.
+
+### Training rules
+
+- **Heavy lifts** are mostly 3 to 4 sets in a 3 to 8 rep range. Accessories are mostly 8 to 15 reps.
+- **Estimated max** is `weight x (1 + reps / 30)`, with reps capped at 12.
+- **First weights** come from your best sets. Accessories start from a set share of a related lift, reduced by 10%.
+- **Going up:** hit the top of the rep range on every set and the weight rises by one small step next time.
+- **Going down:** miss the bottom of the range twice in a row at the same weight and it drops 10%.
+- **Week 7** of the strength phase is a lighter week, with about 10% less weight and fewer sets.
+- **Time limit:** if a day runs long, the app trims sets, cardio and accessories until it fits.
+
+### Calorie rules
+
+- **Resting burn** uses the Mifflin-St Jeor formula, multiplied by 1.35, 1.5 or 1.7 for daily activity.
+- **Strength phase:** 200 calories above maintenance and 1.8 g of protein per kg of bodyweight.
+- **Fat loss phase:** 300 to 500 below maintenance and 2.2 g of protein per kg, with a minimum calorie floor. No cut is set for anyone under 18 or already light for their height.
+- **Fat** is 28% of calories, and carbs fill the rest.
+- **Weekly check-in** needs 5 weigh-ins across about two weeks. It compares your weight change with your food log, moves halfway toward the new estimate, and never changes maintenance by more than 200 calories at once.
+
+### Data
+
+- Each entry is a small record in IndexedDB, `{ u: time changed, v: value }`, or `{ u, d: 1 }` once deleted.
+- Restoring or syncing merges record by record and keeps the newest one, so a phone and tablet can share a backup.
+- Weights are stored in pounds and converted for display.
+- The app contacts three outside services: USDA for brand searches and barcodes, Open Food Facts for barcodes, and GitHub if you turn on backup. Your host serves everything else.
+
+## Recreate it from scratch
+
+1. Write the training and calorie rules above as plain functions and test them without any screens.
+2. Download the Foundation, FNDDS and SR Legacy JSON files from [FoodData Central](https://fdc.nal.usda.gov/download-datasets). Reduce each food to its ID, name, calories, protein, carbs, fat, fiber and common portions, and save them as one JSON file.
+3. Build five screens on top: Today, Workout, Food, Progress and Settings.
+4. Store entries as timestamped records, so backup and merging stay simple.
+5. Add the service worker and manifest last, once the app works online.
+
+## Credits
+
+- Food data: [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain) and [Open Food Facts](https://world.openfoodfacts.org/) (Open Database License)
+- Barcode reading: [ZXing for JS](https://github.com/zxing-js/library)
+- Fonts: [Jersey 10](https://github.com/scfried/soft-type-jersey) and [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) (SIL Open Font License 1.1)
+- The kettlebell character and icon are original pixel art.
+
+Built with Claude. This app gives general guidance, not medical advice.
