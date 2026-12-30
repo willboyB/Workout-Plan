@@ -1,6 +1,3 @@
-# Workout-Plan
-App to create and track workout plans and track calories 
-
 # Workout
 
 A personal strength training and food tracking app that runs in the browser, styled like an early 2000s handheld game. You enter your stats and best lifts, and it works out your training plan, starting weights and calories, then adjusts them from what you log.
@@ -11,7 +8,8 @@ It is a handful of static files. There is no server, account, framework or build
 
 **Training**
 - Builds a 3 or 4 day week that fits a 45 or 60 minute limit, with one or two ab exercises each day.
-- Suggests a weight for every exercise, plus warm-up sets, and raises it once you hit your reps.
+- Suggests a weight for every exercise and raises it once you hit your reps.
+- Adds warm-up sets you can tick off to the heavy lifts, and an optional cool-down.
 - Logs sets, weight and reps, with a rest timer and a plate calculator.
 - Swaps exercises to suit your equipment and any joints you want to go easy on.
 - Has three phases: get stronger (12 weeks), cut fat (keeps the heavy lifts, adds cardio after lifting) and maintain.
@@ -20,10 +18,11 @@ It is a handful of static files. There is no server, account, framework or build
 - Sets daily calories, protein, carbs and fat.
 - Searches about 12,900 USDA foods offline, and branded foods or barcodes online.
 - Has a meal builder with ingredients, servings and portions.
-- Generates a day of meals that fits your targets and diet.
+- Builds a day of meals from the ingredients you have, or from common foods, to fit your targets and diet.
 
 **Progress**
 - Charts estimated one-rep max and smoothed bodyweight.
+- Shows eating habits by day, week or month: calories and each macro against your target, plus calories by meal.
 - Offers a weekly check-in that adjusts calories from your real weight change.
 
 ## Run your own copy
@@ -69,6 +68,8 @@ python3 -m http.server
 - **First weights** come from your best sets. Accessories start from a set share of a related lift, reduced by 10%.
 - **Going up:** hit the top of the rep range on every set and the weight rises by one small step next time.
 - **Going down:** miss the bottom of the range twice in a row at the same weight and it drops 10%.
+- **Warm-ups:** the first heavy lift gets up to four lighter sets at about 0 to 85% of the working weight. A second heavy lift gets up to two, and a barbell accessory for muscles not yet used that day gets one. Other exercises get none, because the first reps of a high-rep set do that job. Warm-ups never count toward progress.
+- **Cool-down:** five minutes of easy walking, marked optional because the evidence for it is weak. On cardio days, the last few minutes of cardio do the job.
 - **Week 7** of the strength phase is a lighter week, with about 10% less weight and fewer sets.
 - **Time limit:** if a day runs long, the app trims sets, cardio and accessories until it fits.
 
@@ -79,6 +80,22 @@ python3 -m http.server
 - **Fat loss phase:** 300 to 500 below maintenance and 2.2 g of protein per kg, with a minimum calorie floor. No cut is set for anyone under 18 or already light for their height.
 - **Fat** is 28% of calories, and carbs fill the rest.
 - **Weekly check-in** needs 5 weigh-ins across about two weeks. It compares your weight change with your food log, moves halfway toward the new estimate, and never changes maintenance by more than 200 calories at once.
+
+### Meals from your ingredients
+
+- Typed ingredients such as `500 g chicken, 6 eggs, rice` are split up and matched to the food list. Any match can be changed.
+- Each food gets a role (protein, carb, vegetable, fat or seasoning) from its nutrition per 100 g.
+- The planner tries 400 random days, sizes each protein and carb to the calorie and protein targets, and keeps the closest. It never uses more than the amount entered.
+- Foods that break your diet settings are left out by matching words in their names. **This is not an allergy check, so always read labels.**
+- If the ingredients can't reach the targets, the app says what is missing. It can also fill gaps with common foods and list what to buy.
+
+### Eating habits
+
+- **By day** shows 14 days, **by week** 12 weeks starting on Mondays, and **by month** 12 months. Arrows go back further.
+- A dashed line marks the goal on every chart. Calories above it turn orange, and a dashed outline shows how far a macro fell short.
+- Weeks and months show the average per logged day, so a missed day isn't counted as zero.
+- Today shows as a faded bar in the day view and is left out of every average until it's over.
+- Each past day is compared with the target that applied then, not the current one.
 
 ### Data
 
@@ -98,6 +115,7 @@ python3 -m http.server
 ## Credits
 
 - Food data: [USDA FoodData Central](https://fdc.nal.usda.gov/) (public domain) and [Open Food Facts](https://world.openfoodfacts.org/) (Open Database License)
+- Warm-up and cool-down advice: [Iversen et al., 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772), [Van Hooren and Peake, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5999142/) and the [American Heart Association](https://www.heart.org/healthy-living/fitness/fitness-basics/warm-up-cool-down)
 - Barcode reading: [ZXing for JS](https://github.com/zxing-js/library)
 - Fonts: [Jersey 10](https://github.com/scfried/soft-type-jersey) and [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) (SIL Open Font License 1.1)
 - The kettlebell character and icon are original pixel art.
