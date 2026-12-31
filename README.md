@@ -1,6 +1,6 @@
 # Workout
 
-A personal strength training and food tracking app that runs in the browser, styled like an early 2000s handheld game. You enter your stats and best lifts, and it works out your training plan, starting weights and calories, then adjusts them from what you log.
+A personal strength training and food tracking app that runs in the browser, with three switchable looks inspired by video games. You enter your stats and best lifts, and it works out your training plan, starting weights and calories, then adjusts them from what you log.
 
 It is a handful of static files. There is no server, account, framework or build step to run it, and everything you log is stored on your own device.
 
@@ -28,6 +28,10 @@ It is a handful of static files. There is no server, account, framework or build
 - Charts estimated one-rep max and smoothed bodyweight.
 - Shows eating habits by day, week or month: calories and each macro against your target, plus calories by meal.
 - Offers a weekly check-in that adjusts calories from your real weight change.
+
+**Themes**
+- Switches between three looks in Settings: Pokémon GBA (a green handheld), Breath of the Wild and God of War. Your log and plan are the same in all three.
+- Draws the lift chart as a mountain climb or a tree of strength, and shows sets as hearts or boss health, depending on the theme.
 
 ## Run your own copy
 
@@ -63,7 +67,7 @@ python3 -m http.server
 
 ## How it works
 
-`index.html` holds two parts. The part marked `ENGINE` is pure logic with no screen code: exercises, plans, progression, calories, food search and meal plans. The rest draws the screens and handles storage. To change the exercises or the weekly plan, edit the `X` and `DAYS` lists at the top of the engine.
+`index.html` holds three parts. The part marked `ENGINE` is pure logic with no screen code: exercises, plans, progression, calories, food search and meal plans. A second part, `THEMES`, draws the pictures for the two illustrated looks. The rest draws the screens and handles storage. To change the exercises or the weekly plan, edit the `X` and `DAYS` lists at the top of the engine.
 
 ### Workout styles
 
@@ -165,6 +169,7 @@ Six weeks of 6 to 10 reps on close cousins of the big lifts, such as front squat
 - Warm-up and cool-down advice: [Iversen et al., 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772), [Van Hooren and Peake, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5999142/) and the [American Heart Association](https://www.heart.org/healthy-living/fitness/fitness-basics/warm-up-cool-down)
 - Barcode reading: [ZXing for JS](https://github.com/zxing-js/library)
 - Fonts: [Jersey 10](https://github.com/scfried/soft-type-jersey) and [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) (SIL Open Font License 1.1)
-- The kettlebell character and icon are original pixel art.
+- Theme fonts: [Marcellus](https://fonts.google.com/specimen/Marcellus), [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic), [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Barlow](https://github.com/jpt/barlow) (SIL Open Font License 1.1)
+- The kettlebell characters, scenes and icons are original art. This is an unofficial fan project, not affiliated with or endorsed by Nintendo, The Pokémon Company or Sony. Pokémon, Breath of the Wild and God of War are their owners' trademarks.
 
 Built with Claude. This app gives general guidance, not medical advice.
