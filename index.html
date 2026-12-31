@@ -592,7 +592,7 @@ function eating(logs, targetOf, today, by = 'day', page = 0) { // logs: {date: {
     hit: ok ? done.filter((d, i) => Math.abs(logs[d].k - goals[i].k) <= goals[i].k * .1).length : 0, protein: ok ? done.filter((d, i) => logs[d].p >= goals[i].p * .9).length : 0, weekend: ends.every(l => l.length > 1) ? ends.map(l => mean(l.map(d => logs[d])).k) : null };
 }
 function merge(a, b) { const o = { ...a }; for (const k in b) if (!o[k] || b[k].u > o[k].u) o[k] = b[k]; return o; }
-return { LB_KG, LIFTS, EQUIP, AREAS, X, EX, DAYS, ACT, DIET, MEALS, PAN, usable, range, options, asSlot, buildDay, estimate, e1rm, next, work, warmups, plates, goal, targets, checkin, trend, slope, addDays, dayN, words, stem, search, add, per, scale, planDay, replan, classify, blocked, match, parseItems, planStock, swapStock, eating, SPAN, SPLIT, TIMES, five, isFive, warmFive, program, nextDay, weekday, mondayOf, weekOf, schedule, merge, stepFor, roundTo };
+return { stem, LB_KG, LIFTS, EQUIP, AREAS, X, EX, DAYS, ACT, DIET, MEALS, PAN, usable, range, options, asSlot, buildDay, estimate, e1rm, next, work, warmups, plates, goal, targets, checkin, trend, slope, addDays, dayN, words, stem, search, add, per, scale, planDay, replan, classify, blocked, match, parseItems, planStock, swapStock, eating, SPAN, SPLIT, TIMES, five, isFive, warmFive, program, nextDay, weekday, mondayOf, weekOf, schedule, merge, stepFor, roundTo };
 })();
 </script>
 <script>
@@ -787,6 +787,26 @@ const intake = () => { const o = {}; for (const f of all('f')) o[f.date] = (o[f.
 const fday = () => view.date || today();
 const mealTotals = m => { const t = E.add(m.items.map(i => i.t)); return { t, one: E.scale(t, 1 / (m.servings || 1)) }; };
 const mealFood = m => { const { t, one } = mealTotals(m); return { mid: m.id, n: m.n, one, t, ps: ['1 serving', 1], weight: m.weight || null, w: E.words(m.n), mine: 1, k: one.k }; };
+/* meals from the cookbook app: read from its published recipes.json, then kept on this device so search works offline */
+const COOKBOOK = ['../cookbook/', '../Cookbook/']; // where the cookbook lives, next to this app on the same site
+let cbList = null, cbErr = false, cbBusy = null;
+const cbMeals = () => cbList || (cbList = (ls.get('cb')?.meals || []).map(m => ({ ...m, mid: 'cb-' + m.cb, sv: 1, ps: ['1 serving', 1], w: E.words(m.n), all: E.words([m.n, ...m.tags, ...m.names, ...m.ing].join(' ')), mine: 1, k: m.one.k })));
+const cbLink = id => ls.get('cb').base + '#/r/' + encodeURIComponent(id), cbLine = m => `${R(m.one.p)} g protein`;
+const cbUses = q => { const t = E.words(q).map(E.stem), n = q.trim(); return cbMeals().filter(m => (t.length && t.every(x => m.all.some(w => w.startsWith(x)))) || (m.nt && m.nt.includes(n))); };
+const loadCookbook = () => cbBusy || (cbBusy = (async () => {
+  for (const at of COOKBOOK) try {
+    const base = new URL(at, location.href).href, r = await fetch(base + 'recipes.json', { cache: 'no-cache' }); if (!r.ok) continue; const j = await r.json(); if (j.format !== 'cookbook/1') continue;
+    const g = x => Number.isFinite(x) ? x : 0, txt = l => (l || []).map(String);
+    const meals = j.recipes.filter(x => x.id && x.title && x.perServing?.kcal > 0).map(x => { const n = x.perServing; return { cb: String(x.id), n: String(x.title), nt: String(x.nativeTitle || ''), one: { k: n.kcal, p: g(n.protein), c: g(n.carbs), f: g(n.fat) }, makes: x.servings || 1, est: !!n.estimated, low: n.complete === false && !!n.estimated, part: [n.protein, n.carbs, n.fat].some(z => !Number.isFinite(z)), names: txt(x.ingredientNames), tags: txt(x.tags), ing: txt((x.ingredients || []).map(i => i.text)) }; });
+    ls.set('cb', { base, meals }); cbList = null; cbErr = false; return;
+  } catch { }
+  cbErr = true;
+})().finally(() => { cbBusy = null; if ($('#cb')) $('#cb').innerHTML = cbCard(); if ($('#fr') && !$('#br p')) results(); }));
+const cbRow = (m, i) => `<button class="li" data-a="cbpick" data-v="${i}"><span class="g"><b>${esc(m.n)}</b><br><span class="mut sm">${cbLine(m)} each</span></span><span class="r"><b>${R(m.k)}</b><br><span class="mut sm">per serving</span></span></button>`;
+function cbCard() {
+  const l = cbMeals(); if (!l.length) return `<h2>From your cookbook</h2><p class="mut">${cbErr ? 'Your cookbook could not be read. Check your connection, and that it is published on the same GitHub account.' : 'Looking for your cookbook…'}</p>${cbErr ? '<button class="btn s" data-a="cbload">Try again</button>' : ''}`;
+  return `<h2>From your cookbook</h2><p class="mut sm">Tap a meal to log it.${cbErr ? ' Could not check for new meals just now.' : ''}</p>${l.map((m, i) => [m, i]).sort((a, b) => a[0].n.localeCompare(b[0].n)).map(x => cbRow(...x)).join('')}`;
+}
 function vFood() {
   const sub = view.sub || 'log', head = `<h1>Food</h1>${seg('fsub', [['log', 'Log'], ['meals', 'My meals'], ['plan', 'Meal plan']], sub)}`;
   if (sub === 'meals') return head + vMeals(); if (sub === 'plan') return head + vPlan();
@@ -802,12 +822,12 @@ let hits = [], brand = null;
 const mineFoods = () => all('c').map(c => ({ ...c, cid: c.id, w: E.words(c.n), mine: 1 }));
 function results() {
   const q = $('#fq')?.value.trim() || '', box = $('#fr'); if (!box) return;
-  const mine = [...mineFoods(), ...(A.to === 'log' ? all('m').map(mealFood) : [])];
-  if (q.length < 2) { const seen = new Set(); hits = [...all('f')].sort((a, b) => b.at - a.at).filter(f => !(A.to !== 'log' && f.mid) && !seen.has(f.n) && seen.add(f.n)).slice(0, 15).map(f => f.mid ? (get('m:' + f.mid) ? mealFood({ id: f.mid, ...get('m:' + f.mid) }) : null) : f.food).filter(Boolean); hits.push(...mine.filter(m => !hits.some(h => h.n === m.n)).slice(0, 30)); box.innerHTML = hits.length ? '<p class="mut sm">Recent and saved</p>' + list(hits) : `<p class="mut">Try “chicken breast”, “oats” or a brand name.</p>`; }
-  else { hits = E.search([...mine, ...F], q); box.innerHTML = (foodErr ? '<p class="red">The built-in food list did not load. Check your connection and reopen the app.</p>' : '') + (hits.length ? list(hits) : '<p class="mut">No built-in match.</p>') + `<div id="br"><button class="btn s w" data-a="brand">Search brands for “${esc(q)}”</button></div>`; }
+  const mine = [...mineFoods(), ...(A.to === 'log' ? [...all('m').map(mealFood), ...cbMeals()] : [])];
+  if (q.length < 2) { const seen = new Set(); hits = [...all('f')].sort((a, b) => b.at - a.at).filter(f => !(A.to !== 'log' && f.mid) && !seen.has(f.n) && seen.add(f.n)).slice(0, 15).map(f => f.mid ? (get('m:' + f.mid) ? mealFood({ id: f.mid, ...get('m:' + f.mid) }) : cbMeals().find(m => m.mid === f.mid)) : f.food).filter(Boolean); hits.push(...mine.filter(m => !hits.some(h => h.n === m.n)).slice(0, 30)); box.innerHTML = hits.length ? '<p class="mut sm">Recent and saved</p>' + list(hits) : `<p class="mut">Try “chicken breast”, “oats” or a brand name.</p>`; }
+  else { hits = E.search([...mine, ...F], q); const at = hits.length, uses = A.to === 'log' ? cbUses(q).filter(m => !hits.includes(m)) : []; hits.push(...uses); box.innerHTML = (uses.length ? `<details ${at ? '' : 'open'}><summary>${uses.length} cookbook ${uses.length === 1 ? 'meal' : 'meals'} with “${esc(q)}”</summary>${list(uses, at)}</details>` : '') + (foodErr ? '<p class="red">The built-in food list did not load. Check your connection and reopen the app.</p>' : '') + (at ? list(hits.slice(0, at)) : uses.length ? '' : '<p class="mut">No built-in match.</p>') + `<div id="br"><button class="btn s w" data-a="brand">Search brands for “${esc(q)}”</button></div>`; }
 }
 const SRC = { F: 'USDA', S: 'USDA', R: 'USDA', B: 'USDA brand', O: 'Open Food Facts, check the label', L: 'Your label' };
-const list = (h, from = 0) => h.map((f, i) => `<button class="li" data-a="pick" data-v="${i + from}"><span class="g">${esc(f.n)}<br><span class="mut sm">${f.mid ? 'Your meal' : (f.brand ? esc(f.brand) + ', ' : '') + (f.srcName || SRC[f.src] || 'Saved')}</span></span><span class="r mut sm">${R(f.mid ? f.one.k : f.noG ? f.k : f.k)}<br>${f.mid || f.noG ? 'per serving' : `per 100 ${f.ml ? 'ml' : 'g'}`}</span></button>`).join('');
+const list = (h, from = 0) => h.map((f, i) => `<button class="li" data-a="pick" data-v="${i + from}"><span class="g">${esc(f.n)}<br><span class="mut sm">${f.cb ? `Your cookbook, ${cbLine(f)}` : f.mid ? 'Your meal' : (f.brand ? esc(f.brand) + ', ' : '') + (f.srcName || SRC[f.src] || 'Saved')}</span></span><span class="r mut sm">${R(f.mid ? f.one.k : f.noG ? f.k : f.k)}<br>${f.mid || f.noG ? 'per serving' : `per 100 ${f.ml ? 'ml' : 'g'}`}</span></button>`).join('');
 /* outside lookups */
 const key = () => ls.get('usda') || 'DEMO_KEY';
 async function usda(q, type = 'Branded') {
@@ -862,9 +882,10 @@ const amtText = (o, a, u) => { const x = units(o).find(z => z[0] === u); if (u =
 function pick(o, edit) {
   if (!edit && A?.to === 'pan') return addHave(o);
   if (o.mid) o = { ...o, sv: get('m:' + o.mid)?.servings || o.sv || 1 }; const us = units(o), u = edit?.u && us.some(x => x[0] === edit.u) ? edit.u : us[0][0]; K = { o, edit }; const a = edit?.a ?? (u === 'g' ? 100 : 1);
-  sheet(edit ? 'Change amount' : o.n, `${edit ? `<h3 style="margin-bottom:8px">${esc(o.n)}</h3>` : ''}${o.src === 'O' ? '<p class="note warn">Entered by volunteers. Check it against the label before you save.</p>' : ''}<div class="two"><label class="f">Amount<input id="ka" inputmode="decimal" value="${a}" data-i="k"></label><label class="f">Portion<select id="ku" data-i="ku">${us.map(x => `<option value="${x[0]}" ${x[0] === u ? 'selected' : ''}>${esc(x[1])}${x[0][0] === 'p' && !o.noG ? ` (${r1(x[2])} ${o.ml ? 'ml' : 'g'})` : ''}</option>`).join('')}</select></label></div><div id="kn"></div>${!edit && A?.to === 'log' ? `<label class="f" style="margin-top:12px">Meal<select id="km">${FULL.map(m => `<option ${m === A.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
+  sheet(edit ? 'Change amount' : o.n, `${edit ? `<h3 style="margin-bottom:8px">${esc(o.n)}</h3>` : ''}${o.src === 'O' ? '<p class="note warn">Entered by volunteers. Check it against the label before you save.</p>' : ''}${o.cb ? cbNote(o) : ''}<div class="two"><label class="f">Amount<input id="ka" inputmode="decimal" value="${a}" data-i="k"></label><label class="f">Portion<select id="ku" data-i="ku">${us.map(x => `<option value="${x[0]}" ${x[0] === u ? 'selected' : ''}>${esc(x[1])}${x[0][0] === 'p' && !o.noG ? ` (${r1(x[2])} ${o.ml ? 'ml' : 'g'})` : ''}</option>`).join('')}</select></label></div><div id="kn"></div>${!edit && A?.to === 'log' ? `<label class="f" style="margin-top:12px">Meal<select id="km">${FULL.map(m => `<option ${m === A.meal ? 'selected' : ''}>${m}</option>`).join('')}</select></label>` : ''}
   <button class="btn w" style="margin-top:12px" data-a="savepick">${edit ? 'Save' : A.to === 'ing' ? 'Add ingredient' : 'Add to log'}</button>${edit ? '<button class="btn d w" data-a="delpick">Remove</button>' : o.cid ? '<button class="btn d w" data-a="delfood">Delete this saved food</button>' : ''}`, edit ? (edit.ing !== undefined ? 'builder' : '') : 'readd'); showK();
 }
+const cbNote = o => `${o.low || o.part ? `<p class="note warn">${o.low ? 'Some ingredients were not counted, so the real calories are higher.' : 'The cookbook has no full protein, carb and fat numbers for this one. Missing ones count as 0.'}</p>` : ''}<details><summary>Ingredients, for ${o.makes} ${o.makes === 1 ? 'serving' : 'servings'}</summary><ul class="sm">${o.ing.map(i => `<li>${esc(i)}</li>`).join('')}</ul></details><p class="sm">${o.est ? 'Calories are estimated. ' : ''}<a href="${esc(cbLink(o.cb))}" target="_blank" rel="noopener">Open the recipe</a></p>`;
 function showK() { const a = num($('#ka').value), n = nut(K.o, a || 0, $('#ku').value); $('#kn').innerHTML = `<div class="big">${R(n.k)}</div><div class="mut">calories</div><div class="mac"><div><b>${r1(n.p)} g</b><span class="mut">Protein</span></div><div><b>${r1(n.c)} g</b><span class="mut">Carbs</span></div><div><b>${r1(n.f)} g</b><span class="mut">Fat</span></div></div>`; }
 const slim = o => { const { w, mine, ...x } = o; return x; };
 const entry = (o, a, u, meal, date) => ({ date, meal, at: Date.now(), n: o.n, amt: amtText(o, a, u), a, u, ...nut(o, a, u), ...(o.mid ? { mid: o.mid, one: o.one } : { food: slim(o) }) });
@@ -875,7 +896,7 @@ function savePick() {
   close(); render(true);
 }
 /* my meals */
-function vMeals() { const m = all('m').sort((a, b) => a.n.localeCompare(b.n)), d = ls.get('draft'); return `<button class="btn w" style="margin-bottom:14px" data-a="newmeal">${d ? 'Continue your unsaved meal' : 'Create a meal'}</button><div class="card">${m.length ? m.map(x => { const { one } = mealTotals(x); return `<button class="li" data-a="editmeal" data-id="${x.id}"><span class="g"><b>${esc(x.n)}</b><br><span class="mut sm">Makes ${x.servings} ${x.servings === 1 ? 'serving' : 'servings'}, ${R(one.p)} g protein each</span></span><span class="r"><b>${R(one.k)}</b><br><span class="mut sm">per serving</span></span></button>`; }).join('') : '<p class="mut" style="margin:0">Build a meal from its ingredients, say how many servings it makes, then log any portion of it.</p>'}</div>`; }
+function vMeals() { const m = all('m').sort((a, b) => a.n.localeCompare(b.n)), d = ls.get('draft'); return `<button class="btn w" style="margin-bottom:14px" data-a="newmeal">${d ? 'Continue your unsaved meal' : 'Create a meal'}</button><div class="card">${m.length ? m.map(x => { const { one } = mealTotals(x); return `<button class="li" data-a="editmeal" data-id="${x.id}"><span class="g"><b>${esc(x.n)}</b><br><span class="mut sm">Makes ${x.servings} ${x.servings === 1 ? 'serving' : 'servings'}, ${R(one.p)} g protein each</span></span><span class="r"><b>${R(one.k)}</b><br><span class="mut sm">per serving</span></span></button>`; }).join('') : '<p class="mut" style="margin:0">Build a meal from its ingredients, say how many servings it makes, then log any portion of it.</p>'}</div><div class="card" id="cb">${cbCard()}</div>`; }
 function builder() {
   const d = ls.get('draft'), { t, one } = mealTotals(d);
   sheet(d.id ? 'Edit meal' : 'Create a meal', `<label class="f">Meal name<input id="mn" data-i="mn" value="${esc(d.n)}" placeholder="Turkey chili"></label><h3>Ingredients</h3>${d.items.map((i, k) => `<button class="li" data-a="editing" data-v="${k}"><span class="g">${esc(i.n)}<br><span class="mut sm">${esc(i.amt)}</span></span><b class="r">${R(i.t.k)}</b></button>`).join('') || '<p class="mut">None yet.</p>'}<button class="btn s w" data-a="ading" style="margin:8px 0 14px">Add ingredient</button>
@@ -1118,6 +1139,8 @@ const Act = {
   savedraft: () => { const d = ls.get('draft'); if (!d.n.trim()) return toast('Name the meal first.'); if (!d.items.length) return toast('Add an ingredient first.'); if (!d.servings) return toast('Enter how many servings it makes.'); const { id, ...m } = d; put('m:' + (id || uid()), { ...m, n: m.n.trim() }); ls.set('draft', null); close(); view.sub = 'meals'; tab = 'food'; render(true); toast('Meal saved'); },
   dropdraft: () => { ls.set('draft', null); close(); render(true); }, delmeal: () => { del('m:' + ls.get('draft').id); ls.set('draft', null); close(); render(true); toast('Meal deleted'); },
   logmeal: () => { const d = ls.get('draft'), id = d.id; ls.set('draft', null); const h = new Date().getHours(); A = { to: 'log', meal: h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 17 ? 'Snacks' : 'Dinner' }; view.sub = 'log'; pick(mealFood({ id, ...get('m:' + id) })); onClose = () => render(true); },
+  cbload: () => { cbErr = false; $('#cb').innerHTML = cbCard(); loadCookbook(); },
+  cbpick: d => { const m = cbMeals()[+d.v], h = new Date().getHours(); A = { to: 'log', meal: h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 17 ? 'Snacks' : 'Dinner' }; view.sub = 'log'; pick(m); onClose = () => render(true); },
   newplan: () => { if (!F.length) return toast('The food list is still loading. Try again in a moment.'); const p = E.planDay(targetFor(today()), P().mealsPer, ...planArgs()); if (!p) return toast('Too few foods fit your limits. Loosen them in Settings.'); put('p:plan', { meals: p.meals }); render(true); },
   addtyped: addTyped, addhave: () => openAdd({ to: 'pan' }), makehave: makeHave, clearhave: () => { saveHave([]); render(true); },
   have: d => { const i = +d.v, x = stock()[i]; sheet(x.n, `<label class="f">How much you have, in grams <span class="mut">(optional)</span><input id="hg" inputmode="decimal" value="${x.g || ''}" placeholder="Plenty"></label><p class="mut sm">Weigh it the way the name says, cooked or raw. 1 lb is 454 g.</p><button class="btn w" data-a="savehave" data-v="${i}">Save</button><button class="btn s w" style="margin-top:8px" data-a="rematch" data-v="${i}">Pick a different match</button><button class="btn d w" data-a="drophave" data-v="${i}">Remove</button>`); },
@@ -1143,12 +1166,12 @@ document.addEventListener('input', e => {
   else if (d.i === 'mn' || d.i === 'ms' || d.i === 'mw') { const x = ls.get('draft'); if (d.i === 'mn') x.n = v; else if (d.i === 'ms') x.servings = num(v); else x.weight = num(v); ls.set('draft', x); const { t, one } = mealTotals(x); $('#mk').textContent = R(one.k); $('#mt').innerHTML = mealLine(t, one); }
 });
 document.addEventListener('change', e => { if (e.target.dataset.i === 'tmin') { const w = weekFor(today()).slice(); w[E.weekday(today())] = +e.target.value; setWeek(w, 1); render(true); } if (e.target.dataset.i === 'fill') saveHave(have().list, { fill: e.target.checked }); if (e.target.closest?.('#pf')) readForm(); if (e.target.id === 'imp') { const f = e.target.files[0]; e.target.value = ''; f?.text().then(t => { const j = JSON.parse(t); if (j.app !== 'workout' || !j.recs) throw 0; const n = mergeIn(j.recs); ls.set('dirty', true); tab = 'today'; render(); toast(n ? `Restored ${n} entries` : 'You already have everything in that file'); }).catch(() => toast('That is not a backup from this app.')); } });
-document.addEventListener('visibilitychange', () => { wake(); if (document.visibilityState === 'visible') { if (T) showT(); if (booted && day0 !== today()) { day0 = today(); if ($('#sheet').hidden && !ls.get('active')) { view = {}; render(true); } } autoBackup(); } });
+document.addEventListener('visibilitychange', () => { wake(); if (document.visibilityState === 'visible') { if (T) showT(); if (booted && day0 !== today()) { day0 = today(); if ($('#sheet').hidden && !ls.get('active')) { view = {}; render(true); } loadCookbook(); } autoBackup(); } });
 let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => tab === 'prog' && drawCharts(), 150); }); addEventListener('online', autoBackup);
 let booted = false, day0 = today();
 (async () => {
   try { DB = await openDB(); S = await loadAll(); } catch { DB = null; }
-  booted = true; if (ls.get('active')) tab = 'work'; render(); if (!DB) toast('Storage is blocked, so nothing will be saved. Turn off Private Browsing.'); if (P().set) saveTargets(); loadFoods(); autoBackup();
+  booted = true; if (ls.get('active')) tab = 'work'; render(); if (!DB) toast('Storage is blocked, so nothing will be saved. Turn off Private Browsing.'); if (P().set) saveTargets(); loadFoods(); loadCookbook(); autoBackup();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
 })();
 </script>
