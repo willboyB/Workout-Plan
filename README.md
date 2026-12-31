@@ -7,12 +7,16 @@ It is a handful of static files. There is no server, account, framework or build
 ## What it does
 
 **Training**
-- Builds a 3 or 4 day week that fits a 45 or 60 minute limit, with one or two ab exercises each day.
+- Plans one to six training days a week, with its own time limit for each day and one or two ab exercises in each workout.
+- Offers three workout styles: mixed, muscle focused, and push and pull. It can pick one from your number of days.
+- Offers 5/3/1 as an option for squat, bench, deadlift and overhead press.
+- Lets you change a single week, or just today, without touching your usual schedule.
 - Suggests a weight for every exercise and raises it once you hit your reps.
 - Adds warm-up sets you can tick off to the heavy lifts, and an optional cool-down.
 - Logs sets, weight and reps, with a rest timer and a plate calculator.
 - Swaps exercises to suit your equipment and any joints you want to go easy on.
-- Has three phases: get stronger (12 weeks), cut fat (keeps the heavy lifts, adds cardio after lifting) and maintain.
+- Has four phases: get stronger (12 weeks), build muscle (6 weeks), cut fat (keeps the heavy lifts, adds cardio after lifting) and maintain.
+- Spots a stalled lift and suggests one fix at a time.
 
 **Food**
 - Sets daily calories, protein, carbs and fat.
@@ -61,6 +65,16 @@ python3 -m http.server
 
 `index.html` holds two parts. The part marked `ENGINE` is pure logic with no screen code: exercises, plans, progression, calories, food search and meal plans. The rest draws the screens and handles storage. To change the exercises or the weekly plan, edit the `X` and `DAYS` lists at the top of the engine.
 
+### Workout styles
+
+| Style | How it divides the week | Picked automatically for |
+|---|---|---|
+| Mixed | One big lift a day plus work for the rest of the body | 1 to 3 days |
+| Push and pull | Push is chest, shoulders, triceps and quads. Pull is back, biceps and hamstrings | 4 days |
+| Muscle focused | Legs, chest and back days, plus shoulders and arms from 4 days | 5 or 6 days |
+
+Workouts rotate in order, so a missed day is picked up next time instead of skipped. The cutoffs are a judgment call. Research finds total weekly sets matter more than how they are divided.
+
 ### Training rules
 
 - **Heavy lifts** are mostly 3 to 4 sets in a 3 to 8 rep range. Accessories are mostly 8 to 15 reps.
@@ -71,12 +85,45 @@ python3 -m http.server
 - **Warm-ups:** the first heavy lift gets up to four lighter sets at about 0 to 85% of the working weight. A second heavy lift gets up to two, and a barbell accessory for muscles not yet used that day gets one. Other exercises get none, because the first reps of a high-rep set do that job. Warm-ups never count toward progress.
 - **Cool-down:** five minutes of easy walking, marked optional because the evidence for it is weak. On cardio days, the last few minutes of cardio do the job.
 - **Week 7** of the strength phase is a lighter week, with about 10% less weight and fewer sets.
-- **Time limit:** if a day runs long, the app trims sets, cardio and accessories until it fits.
+- **Time limit:** if a day runs long, the app trims sets, cardio and accessories until it fits. With 75 minutes it adds accessory sets instead.
+
+### 5/3/1 option
+
+It is off by default. When it is on, the four big lifts use Jim Wendler's percentages and every other exercise keeps the rules above.
+
+| Week | Set 1 | Set 2 | Set 3 |
+|---|---|---|---|
+| 1 | 65% x 5 | 75% x 5 | 85% x 5 or more |
+| 2 | 70% x 3 | 80% x 3 | 90% x 3 or more |
+| 3 | 75% x 5 | 85% x 3 | 95% x 1 or more |
+
+- Percentages are of a training max, which starts at 90% of the estimated max.
+- Each lift moves to its next week every time it is trained, so a missed day only delays it.
+- After week 3, the training max rises 5 lb for presses and 10 lb for squat and deadlift (2.5 and 5 kg). It holds steady in the fat loss phase.
+- If the last set misses its minimum reps, the training max drops to 90% of what that set suggests and the cycle restarts.
+- The lighter week uses easy sets of 5 at 40, 50 and 60%, and the cycle waits.
+- A second, lighter bench day keeps its normal sets.
+
+### Stall helper
+
+It runs in the strength phase. A big lift counts as stalled when its best estimated max in the last four weeks is no more than 0.5% above its best before that, with at least three recent sessions. The app then suggests the first fix that fits:
+
+1. **Eat 150 more calories a day** if bodyweight is flat or dropping. It won't repeat this one for 12 weeks.
+2. **Take a lighter week** if two or more big lifts fell short on reps in the last two weeks.
+3. **Add a set** of the stalled lift.
+4. **Move that lift to 5/3/1** if the extra set didn't help.
+5. **Start a muscle block** if it is already on 5/3/1.
+
+After a fix it waits four weeks before speaking up again. Nothing changes until you accept. These rules are practical judgment, not a tested protocol.
+
+### Muscle block
+
+Six weeks of 6 to 10 reps on close cousins of the big lifts, such as front squats and incline bench press, with up to four sets of each smaller exercise. Going back to a heavy lift after more than four weeks away starts it about 10% lighter. [A 2022 review](https://pubmed.ncbi.nlm.nih.gov/35438660/) supports planned exercise changes and warns against frequent or random ones. The block's length is a judgment call.
 
 ### Calorie rules
 
 - **Resting burn** uses the Mifflin-St Jeor formula, multiplied by 1.35, 1.5 or 1.7 for daily activity.
-- **Strength phase:** 200 calories above maintenance and 1.8 g of protein per kg of bodyweight.
+- **Strength and muscle phases:** 200 calories above maintenance and 1.8 g of protein per kg of bodyweight.
 - **Fat loss phase:** 300 to 500 below maintenance and 2.2 g of protein per kg, with a minimum calorie floor. No cut is set for anyone under 18 or already light for their height.
 - **Fat** is 28% of calories, and carbs fill the rest.
 - **Weekly check-in** needs 5 weigh-ins across about two weeks. It compares your weight change with your food log, moves halfway toward the new estimate, and never changes maintenance by more than 200 calories at once.
